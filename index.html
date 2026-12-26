@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>PANEL · Генератор ссылок</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:search" content="Генератор специальных Telegram-ссылок с защитой персональным ключом доступа. Пользователь вводит ключ-инвайт, затем ссылку на чат или канал Telegram, наблюдает анимацию обработки и получает готовую ссылку с кнопкой копирования. Тёмно-фиолетовый интерфейс в духе панели SaaS-инструмента, похож на генератор коротких ссылок или инвайт-систему.">
+<style>
+  :root{
+    --bg:#f6f5fb;
+    --surface:#ffffff;
+    --surface-sunk:#f0eefb;
+    --ink:#161322;
+    --ink-soft:#5c5870;
+    --ink-faint:#8b87a0;
+    --line:#e5e2f2;
+    --violet:#5b3df0;
+    --violet-ink:#4228d6;
+    --violet-soft:#efecfe;
+    --ok:#1aab6a;
+    --ok-soft:#e7f8f0;
+    --err:#d6395a;
+    --err-soft:#fceef1;
+    --shadow: 0 1px 2px rgba(22,19,34,.04), 0 10px 30px -12px rgba(22,19,34,.12);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#0f0d18;
+      --surface:#17142400;
+      --surface:#181526;
+      --surface-sunk:#211d33;
+      --ink:#f1eefc;
+      --ink-soft:#b6b0cf;
+      --ink-faint:#7d7893;
+      --line:#2b2740;
+      --violet:#7c63ff;
+      --violet-ink:#9682ff;
+      --violet-soft:#241f3d;
+      --ok:#36c98a;
+      --ok-soft:#153327;
+      --err:#ef5d7c;
+      --err-soft:#3a1c26;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 20px 40px -20px rgba(0,0,0,.6);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0f0d18;
+    --surface:#181526;
+    --surface-sunk:#211d33;
+    --ink:#f1eefc;
+    --ink-soft:#b6b0cf;
+    --ink-faint:#7d7893;
+    --line:#2b2740;
+    --violet:#7c63ff;
+    --violet-ink:#9682ff;
+    --violet-soft:#241f3d;
+    --ok:#36c98a;
+    --ok-soft:#153327;
+    --err:#ef5d7c;
+    --err-soft:#3a1c26;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 20px 40px -20px rgba(0,0,0,.6);
+    color-scheme: dark;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing:antialiased;
+    padding-top:env(safe-area-inset-top,0px);
+    padding-bottom:env(safe-area-inset-bottom,0px);
+  }
+  html{scroll-padding-top:env(safe-area-inset-top,0px);}
+  body::before{
+    content:"";
+    position:fixed; inset:0 0 auto; height:env(safe-area-inset-top,0px);
+    background:var(--bg); z-index:10;
+  }
+
+  .topbar{
+    position:sticky; top:env(safe-area-inset-top,0px);
+    display:flex; align-items:center; gap:28px;
+    padding:18px 28px; border-bottom:1px solid var(--line);
+    background:var(--bg); z-index:5;
+  }
+  .brand{display:flex; align-items:center; gap:10px; font-weight:800; font-size:18px; letter-spacing:-0.02em;}
+  .brand .mark{
+    width:28px; height:28px; border-radius:9px;
+    background:linear-gradient(135deg,var(--violet),#8b6bff);
+    display:flex; align-items:center; justify-content:center;
+    color:#fff; font-size:14px; font-weight:800;
+  }
+  nav{display:flex; gap:4px; margin-left:8px; overflow-x:auto;}
+  nav a{
+    font-size:14px; color:var(--ink-soft); text-decoration:none;
+    padding:8px 14px; border-radius:10px; white-space:nowrap;
+  }
+  nav a.active{background:var(--violet-soft); color:var(--violet-ink); font-weight:600;}
+  .spacer{flex:1;}
+  .keypill{
+    font-size:12px; color:var(--ink-faint); background:var(--surface-sunk);
+    border:1px solid var(--line); padding:6px 12px; border-radius:999px;
+    display:flex; align-items:center; gap:8px; white-space:nowrap;
+  }
+  .keypill b{color:var(--ink); font-weight:700; letter-spacing:.02em;}
+  .keypill button{
+    border:none; background:none; color:var(--violet-ink); font-size:12px;
+    font-weight:600; cursor:pointer; padding:0;
+  }
+
+  main{max-width:720px; margin:0 auto; padding:56px 24px 80px;}
+
+  /* ---- gate screen ---- */
+  .gate{max-width:420px; margin:10vh auto 0; text-align:center;}
+  .gate .glyph{
+    width:56px; height:56px; margin:0 auto 24px; border-radius:16px;
+    background:var(--violet-soft); display:flex; align-items:center; justify-content:center;
+  }
+  .gate h1{font-size:26px; margin:0 0 10px; letter-spacing:-0.02em;}
+  .gate p.lead{color:var(--ink-soft); font-size:15px; line-height:1.5; margin:0 0 28px;}
+  .keyfield{
+    display:flex; flex-direction:column; gap:12px; text-align:left;
+  }
+  .keyfield label{font-size:13px; font-weight:600; color:var(--ink-soft);}
+  input.key-input{
+    width:100%; padding:14px 16px; border-radius:12px; border:1px solid var(--line);
+    background:var(--surface); color:var(--ink); font-size:15px; letter-spacing:.04em;
+    font-family: "SFMono-Regular", Menlo, monospace;
+    transition:border-color .15s ease, box-shadow .15s ease;
+  }
+  input.key-input:focus{outline:none; border-color:var(--violet); box-shadow:0 0 0 3px var(--violet-soft);}
+  input.key-input.bad{border-color:var(--err); box-shadow:0 0 0 3px var(--err-soft);}
+
+  .btn{
+    border:none; cursor:pointer; font-weight:700; font-size:15px;
+    padding:14px 20px; border-radius:12px; display:flex; align-items:center;
+    justify-content:center; gap:8px; transition:transform .1s ease, opacity .15s ease;
+  }
+  .btn:active{transform:scale(.98);}
+  .btn-primary{background:var(--violet); color:#fff;}
+  .btn-primary:hover{background:var(--violet-ink);}
+  .btn-primary:disabled{opacity:.5; cursor:not-allowed;}
+  .btn-ghost{background:var(--surface-sunk); color:var(--ink);}
+
+  .err-msg{
+    display:none; align-items:center; gap:8px; color:var(--err);
+    background:var(--err-soft); padding:10px 14px; border-radius:10px; font-size:13px;
+    text-align:left;
+  }
+  .err-msg.show{display:flex;}
+
+  /* ---- generator screen ---- */
+  .panel-head{margin-bottom:36px;}
+  .svc-tag{display:flex; align-items:center; gap:8px; font-size:13px; color:var(--ink-soft); margin-bottom:18px;}
+  .svc-tag svg{display:block;}
+  h1.title{font-size:34px; line-height:1.1; letter-spacing:-0.025em; margin:0 0 14px; font-weight:800;}
+  p.sub{color:var(--ink-soft); font-size:15px; margin:0; max-width:46ch;}
+
+  .form-row{
+    display:flex; gap:10px; margin-top:28px; flex-wrap:wrap;
+  }
+  .form-row input[type=text]{
+    flex:1 1 260px; padding:16px 18px; border-radius:14px; border:1px solid var(--line);
+    background:var(--surface); color:var(--ink); font-size:15px;
+  }
+  .form-row input[type=text]:focus{outline:none; border-color:var(--violet); box-shadow:0 0 0 3px var(--violet-soft);}
+  .form-row .btn-primary{flex:0 0 auto; padding:16px 26px;}
+  .link-err{color:var(--err); font-size:13px; margin-top:10px; display:none;}
+  .link-err.show{display:block;}
+
+  .illus{margin:44px 0 8px; display:flex; justify-content:center;}
+
+  /* ---- loading ---- */
+  .process{display:none; flex-direction:column; align-items:center; text-align:center; padding:50px 0 10px;}
+  .process.show{display:flex;}
+  .ring{
+    width:64px; height:64px; border-radius:50%;
+    border:4px solid var(--violet-soft); border-top-color:var(--violet);
+    animation:spin .8s linear infinite; margin-bottom:26px;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .steps{display:flex; flex-direction:column; gap:10px; width:100%; max-width:300px; text-align:left;}
+  .step-item{display:flex; align-items:center; gap:10px; font-size:14px; color:var(--ink-faint);}
+  .step-item .dot{
+    width:18px; height:18px; border-radius:50%; border:2px solid var(--line); flex:0 0 auto;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .step-item.active{color:var(--ink);}
+  .step-item.active .dot{border-color:var(--violet);}
+  .step-item.done{color:var(--ink-soft);}
+  .step-item.done .dot{border-color:var(--ok); background:var(--ok); }
+  .step-item.done .dot::after{content:"✓"; color:#fff; font-size:11px; font-weight:800;}
+  .step-item.active .dot::after{content:""; width:8px; height:8px; border-radius:50%; background:var(--violet); animation:pulse 1s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{opacity:.4;}50%{opacity:1;}}
+
+  /* ---- result ---- */
+  .result{display:none; flex-direction:column; gap:18px; margin-top:34px;}
+  .result.show{display:flex;}
+  .result-card{
+    background:var(--ok-soft); border:1px solid color-mix(in srgb, var(--ok) 35%, transparent);
+    border-radius:16px; padding:22px;
+  }
+  .result-head{display:flex; align-items:center; gap:10px; color:var(--ok); font-weight:700; font-size:14px; margin-bottom:14px;}
+  .result-link-row{
+    display:flex; align-items:center; gap:10px; background:var(--surface); border:1px solid var(--line);
+    border-radius:12px; padding:12px 14px;
+  }
+  .result-link-row span{
+    flex:1; font-size:14px; word-break:break-all; color:var(--ink);
+    font-family:"SFMono-Regular", Menlo, monospace;
+  }
+  .copy-btn{
+    flex:0 0 auto; background:var(--violet); color:#fff; border:none; border-radius:9px;
+    padding:9px 14px; font-size:13px; font-weight:700; cursor:pointer;
+  }
+  .copy-btn.copied{background:var(--ok);}
+  .result-actions{display:flex; gap:10px;}
+  .result-actions .btn{flex:1;}
+
+  .hidden{display:none !important;}
+  @media (max-width:520px){
+    .topbar{padding:14px 16px; gap:14px;}
+    nav{display:none;}
+    main{padding:36px 16px 60px;}
+    h1.title{font-size:27px;}
+  }
+</style>
+</head>
+<body>
+
+<main>
+
+  <!-- GATE SCREEN -->
+  <section class="gate" id="gate">
+    <div class="glyph">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M12 2L4 6v6c0 5 3.4 8.7 8 10 4.6-1.3 8-5 8-10V6l-8-4Z" stroke="#5b3df0" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" stroke="#5b3df0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <h1>Доступ по ключу</h1>
+    <p class="lead">Введите персональный ключ, чтобы открыть генератор специальных ссылок.</p>
+    <div class="keyfield">
+      <label for="keyInput">Персональный ключ</label>
+      <input id="keyInput" class="key-input" type="text" placeholder="PNL-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false">
+      <div class="err-msg" id="keyErr">Ключ не найден. Проверьте и попробуйте снова.</div>
+      <button class="btn btn-primary" onclick="checkKey()">Войти</button>
+    </div>
+  </section>
+
+  <!-- GENERATOR SCREEN -->
+  <section id="app" class="hidden">
+    <div class="panel-head">
+      <div class="svc-tag">
+        <svg width="18" height="18" viewBox="0 0 240 240" fill="none"><circle cx="120" cy="120" r="120" fill="#29A9EA"/><path d="M54 118l118-45c5-2 10 1 8 9l-20 95c-1 6-5 8-11 5l-30-22-15 14c-2 2-4 3-7 3l2-33 61-55c3-2-1-4-4-2l-75 47-32-10c-7-2-7-7 1-10z" fill="#fff"/></svg>
+        Telegram
+      </div>
+      <h1 class="title">Генератор специальной ссылки</h1>
+      <p class="sub">Вставьте ссылку на чат, канал или профиль в Telegram.</p>
+    </div>
+
+    <div class="form-row" id="formRow">
+      <input type="text" id="linkInput" placeholder="https://t.me/...">
+      <button class="btn btn-primary" id="genBtn" onclick="startGenerate()">Создать</button>
+    </div>
+    <div class="link-err" id="linkErr">Нужна ссылка вида t.me/... или telegram.me/...</div>
+
+    <!-- loading -->
+    <div class="process" id="process">
+      <div class="ring"></div>
+      <div class="steps" id="steps">
+        <div class="step-item" data-i="0"><span class="dot"></span> Проверка ссылки</div>
+        <div class="step-item" data-i="1"><span class="dot"></span> Генерация специальной ссылки</div>
+        <div class="step-item" data-i="2"><span class="dot"></span> Готово</div>
+      </div>
+    </div>
+
+    <!-- result -->
+    <div class="result" id="result">
+      <div class="result-card">
+        <div class="result-head">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Ссылка готова
+        </div>
+        <div class="result-link-row">
+          <span id="resultLink">—</span>
+          <button class="copy-btn" id="copyBtn" onclick="copyResult()">Копировать</button>
+        </div>
+      </div>
+      <div class="result-actions">
+        <button class="btn btn-ghost" onclick="resetGenerator()">Создать ещё одну</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+const VALID_KEYS = new Set([
+"PNL-3HNQ-D3MX-M3E6","PNL-3HPM-KD7K-NYUP","PNL-3HUT-996G-3DLU","PNL-3JPE-WJWX-CXDQ","PNL-3VMA-EKGW-KCEX",
+"PNL-3WWU-MKH3-4MJK","PNL-3YXM-D7J3-LJ9H","PNL-4GHH-6TK6-W7UX","PNL-4L4P-KUVT-RDXC","PNL-6C3Y-YECP-6M9E",
+"PNL-6E7H-YHK3-DGJG","PNL-6FJG-99GQ-AG6M","PNL-6VCN-JYD7-YC7A","PNL-73KW-C77G-TUYR","PNL-764H-4LP3-YNRU",
+"PNL-7E7Q-JG94-URCV","PNL-7JYK-77UT-YJKR","PNL-9KMK-X4KV-AUHD","PNL-9Q93-69JK-G94E","PNL-9RLQ-469V-34TF",
+"PNL-A79G-4QMK-FH7M","PNL-AD4Y-CJDC-MDUJ","PNL-ADYQ-FRGC-KPMH","PNL-ANL7-PQV6-6V9X","PNL-CDYQ-KCAM-7FYK",
+"PNL-CHQP-7W4A-7WPT","PNL-CNH3-J3EN-7VQX","PNL-D4LJ-KMMV-DFFJ","PNL-DC3J-7LDJ-EPKR","PNL-DCG9-LX6W-LRER",
+"PNL-DJEV-7QXX-9XJ7","PNL-DW4Y-JE47-L3X9","PNL-E9W9-CNVQ-3NDU","PNL-EDPE-NNXK-9C6R","PNL-ELQG-RA66-KU7G",
+"PNL-FACJ-TX7D-RQYW","PNL-FF3T-VGKU-XQHV","PNL-FKFJ-6VVK-6WQW","PNL-G6RV-4QVA-ED4F","PNL-G93Q-XDPP-XRUK",
+"PNL-GLEW-ALW3-PP4H","PNL-H44P-TPJF-Y4A7","PNL-HLHC-W6VC-6MCC","PNL-J6QT-V7J4-TY4T","PNL-JCJW-DD6T-D7V7",
+"PNL-JERF-9R3U-VXM7","PNL-JHAX-FJFT-3EWH","PNL-JHHV-RFQG-KRJD","PNL-JTJK-QTAP-M339","PNL-K3TH-VF6W-WTJ9",
+"PNL-KC4Q-AU9V-3666","PNL-KCCV-L4FY-7TEA","PNL-KDHW-4MHY-TPYR","PNL-KLKJ-E6HM-E6V7","PNL-L4L4-RD3J-K99Y",
+"PNL-LEHL-JNGL-A4VF","PNL-LGRV-4LX9-YUA3","PNL-LLHQ-9WXY-MRRR","PNL-LUL3-QMP4-LVFH","PNL-LXH4-MH3Y-KUTK",
+"PNL-NTVU-NQ6V-MN4R","PNL-P4F4-HDQQ-MVRQ","PNL-P6GR-FXVA-PWW3","PNL-PCTJ-HRNL-9JJA","PNL-PF3Y-LRM7-DARX",
+"PNL-PNJF-UTD7-CEFY","PNL-PTDW-Y3CF-F9WL","PNL-Q3P3-6GXW-LPVA","PNL-Q6MX-KADJ-3WWA","PNL-Q6WK-MJDK-RJ7R",
+"PNL-QG6U-YKX9-V7TR","PNL-QN69-MQXU-EPWH","PNL-QTTH-PCGP-APK9","PNL-R4K7-NGXX-64E7","PNL-R9AD-LJP4-JL3W",
+"PNL-R9VE-CYVA-D7JG","PNL-REJJ-DMAW-VJWJ","PNL-RMM7-PK7Q-KDTA","PNL-RX6U-QVRG-6TRK","PNL-T9QH-EE3Q-NQQR",
+"PNL-UEYL-YUXH-FN7G","PNL-UPRR-LWQL-WXCX","PNL-V7UA-XMTA-EN9L","PNL-VA36-E3V7-K7YM","PNL-VCNW-VFQF-CLN9",
+"PNL-VDGA-QR4X-TLCJ","PNL-VDWQ-CADH-JUXA","PNL-VEPD-VLYX-NWH4","PNL-VH4Y-4VQJ-RWK9","PNL-VJ3M-77CJ-C9MP",
+"PNL-VL3E-FKEE-6VFK","PNL-W39H-QEVJ-YFKF","PNL-WEDV-HUKF-NDJN","PNL-WLTT-RMGC-KTED","PNL-WTUU-GCUD-GDXD",
+"PNL-WX3P-MATM-GTHN","PNL-XYGV-6JGR-PKY4","PNL-YEA6-KJJF-6E36","PNL-YMAQ-TEQN-YR4F","PNL-YNGN-NH3K-43YD"
+]);
+
+const usedKeys = new Set(); // ключи, уже использованные в этой сессии (однократный вход за сессию устройства)
+let currentKey = null;
+let currentLink = "";
+
+function normalizeKey(v){
+  return v.trim().toUpperCase().replace(/\s+/g,"");
+}
+
+function checkKey(){
+  const input = document.getElementById("keyInput");
+  const err = document.getElementById("keyErr");
+  const val = normalizeKey(input.value);
+  if (VALID_KEYS.has(val)){
+    currentKey = val;
+    err.classList.remove("show");
+    input.classList.remove("bad");
+    unlockApp(val);
+  } else {
+    err.classList.add("show");
+    input.classList.add("bad");
+  }
+}
+
+document.getElementById("keyInput").addEventListener("keydown", e=>{
+  if(e.key === "Enter") checkKey();
+});
+document.getElementById("keyInput").addEventListener("input", e=>{
+  e.target.classList.remove("bad");
+  document.getElementById("keyErr").classList.remove("show");
+});
+
+function unlockApp(key){
+  document.getElementById("gate").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
+}
+
+function lockApp(){
+  document.getElementById("app").classList.add("hidden");
+  document.getElementById("gate").classList.remove("hidden");
+  document.getElementById("keyInput").value = "";
+  resetGenerator();
+}
+
+function isTelegramLink(v){
+  try{
+    let u = v.trim();
+    if(!/^https?:\/\//i.test(u)) u = "https://" + u;
+    const url = new URL(u);
+    const host = url.hostname.toLowerCase().replace(/^www\./,"");
+    return host === "t.me" || host === "telegram.me" || host === "telegram.dog";
+  }catch(e){ return false; }
+}
+
+function startGenerate(){
+  const linkInput = document.getElementById("linkInput");
+  const linkErr = document.getElementById("linkErr");
+  const val = linkInput.value.trim();
+
+  if(!val || !isTelegramLink(val)){
+    linkErr.classList.add("show");
+    linkInput.focus();
+    return;
+  }
+  linkErr.classList.remove("show");
+  currentLink = val.startsWith("http") ? val : "https://" + val;
+
+  document.getElementById("formRow").style.display = "none";
+  document.getElementById("process").classList.add("show");
+  document.getElementById("genBtn").disabled = true;
+
+  const items = document.querySelectorAll("#steps .step-item");
+  items.forEach(i=>i.classList.remove("active","done"));
+
+  let i = 0;
+  items[0].classList.add("active");
+  const timers = [
+    setTimeout(()=>{ items[0].classList.remove("active"); items[0].classList.add("done"); items[1].classList.add("active"); }, 700),
+    setTimeout(()=>{ items[1].classList.remove("active"); items[1].classList.add("done"); items[2].classList.add("active"); }, 1500),
+    setTimeout(()=>{ items[2].classList.remove("active"); items[2].classList.add("done"); showResult(); }, 2100),
+  ];
+}
+
+function showResult(){
+  document.getElementById("process").classList.remove("show");
+  document.getElementById("resultLink").textContent = currentLink;
+  document.getElementById("result").classList.add("show");
+}
+
+function copyResult(){
+  const btn = document.getElementById("copyBtn");
+  navigator.clipboard?.writeText(currentLink).then(()=>{
+    btn.textContent = "Скопировано";
+    btn.classList.add("copied");
+    setTimeout(()=>{ btn.textContent = "Копировать"; btn.classList.remove("copied"); }, 1500);
+  }).catch(()=>{
+    btn.textContent = "Ошибка";
+    setTimeout(()=>{ btn.textContent = "Копировать"; }, 1500);
+  });
+}
+
+function resetGenerator(){
+  document.getElementById("linkInput").value = "";
+  document.getElementById("linkErr").classList.remove("show");
+  document.getElementById("formRow").style.display = "flex";
+  document.getElementById("process").classList.remove("show");
+  document.getElementById("result").classList.remove("show");
+  document.getElementById("genBtn").disabled = false;
+  document.querySelectorAll("#steps .step-item").forEach(i=>i.classList.remove("active","done"));
+}
+</script>
+</body>
+</html>
